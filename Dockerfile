@@ -2,8 +2,8 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# Создание директории для логов
-RUN mkdir -p /app/logs && \
+# Создание директорий для логов и точек монтирования
+RUN mkdir -p /app/logs /app/input /app/output /app/train_data && \
     touch /app/logs/service.log && \
     chmod -R 777 /app/logs  # Права на запись для всех пользователей
 
@@ -17,5 +17,6 @@ COPY . .
 # Точки монтирования
 VOLUME /app/input
 VOLUME /app/output
+VOLUME /app/train_data
 
 CMD ["python", "./app/app.py"]

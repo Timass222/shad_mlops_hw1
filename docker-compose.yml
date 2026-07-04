@@ -1,0 +1,8 @@
+services:
+  fraud_detector:
+    build: .
+    image: fraud_detector
+    volumes:
+      - ./input:/app/input
+      - ./output:/app/output
+      - ./train_data:/app/train_data

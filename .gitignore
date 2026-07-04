@@ -1,3 +1,6 @@
 .venv
 *.DS_Store
 *.csv
+__pycache__/
+output/*
+task

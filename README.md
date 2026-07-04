@@ -9,21 +9,32 @@ DISCLAIMER
 
 ## Архитектура решения
 ```
+├── .dockerignore
 ├── .gitignore
 ├── Dockerfile
+├── docker-compose.yml
 ├── README.md
 ├── app/
-│ └── app.py # Ядро сервиса с обработчиком файлов
+│ └── app.py # Оркестратор: наблюдает за ./input и последовательно вызывает 4 этапа ниже
 ├── models/
 │ └── my_catboost.cbm # Сериализованная модель CatBoost
 ├── src/
-│ ├── preprocessing.py # Пайплайн обработки данных
-│ └── scorer.py # Модуль прогнозирования
+│ ├── loader.py # Этап 1: загрузка входного файла
+│ ├── preprocessing.py # Этап 2: пайплайн препроцессинга данных
+│ ├── scorer.py # Этап 3: скоринг моделью + top-5 feature importances
+│ └── output.py # Этап 4: выгрузка результатов (submission/json/png)
 └── train_data/
 │ └── train.csv # Данные для обучения (reference), необходимо скачать из соревнования
 └── input/ # Директория для загрузки файлов на скоринг
 └── output/ # Директория с результатами скоринга
 ```
+
+Сервис выполняет 4 этапа отдельными скриптами: загрузка входного файла (`src/loader.py`) → препроцессинг (`src/preprocessing.py`) → скоринг (`src/scorer.py`) → выгрузка результатов (`src/output.py`). `app/app.py` только оркестрирует их вызов по событию появления нового файла в `./input`.
+
+### Выходные файлы (в `./output`)
+- `sample_submission.csv` — результат скоринга в формате `index,prediction`
+- `feature_importances.json` — топ-5 признаков модели по важности (`{feature_name: importance}`)
+- `score_distribution.png` — гистограмма плотности распределения предсказанных скоров
 
 ## Ключевые особенности
 
@@ -67,17 +78,19 @@ DISCLAIMER
 ### Запуск сервиса
 
 1. Скачайте файл `train.csv` из соревнования https://www.kaggle.com/competitions/teta-ml-1-2025 и разместите в директории `./train_data`
-2. Соберите образ
+2. Соберите образ и запустите контейнер (docker-compose монтирует `./input`, `./output` и `./train_data` автоматически)
+```bash
+docker compose up --build
+```
+Либо вручную, без compose:
 ```bash
 docker build -t fraud_detector .
-```
-3. Запустите контейнер с монтированием томов
-```bash
 docker run -it --rm -v ./input:/app/input \
                     -v ./output:/app/output \
+                    -v ./train_data:/app/train_data \
                     fraud_detector
 ```
-4. После запуска сервиса (появления в логах сообщения: `__main__ - INFO - File observer started`) можно приступать к скорингу данных:
+3. После запуска сервиса (появления в логах сообщения: `__main__ - INFO - File observer started`) можно приступать к скорингу данных:
  - Разместите файл формата test.csv из соревнования https://www.kaggle.com/competitions/teta-ml-1-2025 в директории `./input`
  - Подождите выполнения препроцессинга и скоринга датасета (в логах будет указано название сформированного файла)
  - Полученный результат моделирования будет выгружен сервисом в директорию `./output`
